@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4d36"><title>Ghanam · Conseiller</title>
+<script src="config.js"></script>
+<style>
+:root{--v:#1f6b46;--vf:#1f4d36;--fond:#f5f3ec;--t:#1e2a24;--m:#5b6b62;--b:#e2dfd2;--r:#b3261e;--o:#b45309}
+*{box-sizing:border-box}html,body{overflow-x:hidden;max-width:100%}body{margin:0;background:var(--fond);color:var(--t);font:16px/1.45 "Segoe UI",system-ui,Roboto,sans-serif;padding-bottom:40px}
+header{background:var(--vf);color:#fff;border-bottom:3px solid #c9a227;padding:14px 16px;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header small{font-weight:400;font-size:14px;color:#eadfb4}header button{margin-left:auto;background:none;border:0;color:#fff;font-size:14px;padding:6px}
+main{max-width:640px;margin:auto;padding:14px}
+.c{background:#fff;border:1px solid var(--b);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px #0000000d,0 4px 12px #1f4d3612}
+input{width:100%;min-height:46px;border:1px solid #c9d0c5;border-radius:10px;padding:10px 12px;font:inherit;margin-top:8px}
+.bt{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--v);color:#fff;font:600 16px inherit;margin-top:10px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;cursor:pointer}.top>div{min-width:0}.nom{font-weight:700;color:var(--vf);overflow-wrap:anywhere}.p{color:var(--m);font-size:14px}
+.badge{border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;white-space:nowrap}.rouge{background:#fbe4e2;color:var(--r)}.orange{background:#fdecd2;color:var(--o)}.vert{background:#e0f0e6;color:var(--v)}.gris{background:#eceae0;color:var(--m)}
+.al{border-top:1px solid #eee9dc;padding:8px 0;font-size:15px;display:flex;justify-content:space-between;gap:8px}.al>span:first-child{min-width:0;overflow-wrap:anywhere}.al .q{font-size:13px;font-weight:700;white-space:nowrap}
+#det{display:none;margin-top:8px}
+</style></head><body>
+<header><span>Ghanam</span><small>Conseiller</small><button id="out" onclick="sortir()" style="display:none">Se déconnecter</button></header>
+<main>
+ <div class="c" id="login"><b>Connexion conseiller</b>
+  <input id="m" type="email" placeholder="E-mail" autocomplete="username"><input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password">
+  <button class="bt" onclick="entrer()">Se connecter</button><div class="p" id="msg" style="margin-top:8px"></div></div>
+ <div id="app" style="display:none"><div class="p" id="resume" style="margin:0 2px 10px"></div><div id="liste"></div><button class="bt" onclick="charger()">Actualiser</button></div>
+</main>
+<script type="module">
+const FB_CFG = window.FB_CONFIG || { apiKey: "", authDomain: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: "" };
+const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+let A, Au, Fi, auth, db, fermes = [];
+const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const err = e => ({"auth/invalid-credential":"E-mail ou mot de passe incorrect.","auth/network-request-failed":"Pas de connexion internet.","permission-denied":"Accès refusé : ce compte n'est pas le compte conseiller."})[e.code] || ("Erreur : " + (e.code || e));
+async function init(){
+  if(!FB_CFG.apiKey){ $("msg").textContent = "Configuration Firebase manquante."; return; }
+  [A, Au, Fi] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-auth.js"), import(B + "firebase-firestore.js")]);
+  const app = A.initializeApp(FB_CFG); auth = Au.getAuth(app); db = Fi.getFirestore(app);
+  Au.onAuthStateChanged(auth, u => { $("login").style.display = u ? "none" : "block"; $("app").style.display = u ? "block" : "none"; $("out").style.display = u ? "block" : "none"; if(u) charger(); });
+}
+window.entrer = async () => { try{ await Au.signInWithEmailAndPassword(auth, $("m").value.trim(), $("p").value); }catch(e){ $("msg").textContent = err(e); } };
+window.sortir = () => Au.signOut(auth);
+const jours = t => Math.floor((Date.now() - t) / 864e5);
+function urgence(f){ const r = (f.alertes || []).map(a => a.r); return { retard: r.filter(x => x < 0).length, proche: r.filter(x => x >= 0 && x <= 3).length, n: r.length }; }
+window.charger = async () => {
+  try{
+    const q = await Fi.getDocs(Fi.collection(db, "farms")); fermes = [];
+    q.forEach(d => fermes.push({ id: d.id, ...d.data() }));
+    fermes.forEach(f => f.u = urgence(f));
+    fermes.sort((a, b) => b.u.retard - a.u.retard || b.u.proche - a.u.proche || b.u.n - a.u.n);
+    const tot = fermes.reduce((s, f) => s + f.u.n, 0), ret = fermes.reduce((s, f) => s + f.u.retard, 0);
+    $("resume").textContent = fermes.length + " élevage(s) · " + tot + " action(s) à faire" + (ret ? " · " + ret + " en retard" : "");
+    $("liste").innerHTML = fermes.map((f, i) => {
+      const j = jours(f.t), vieux = j >= 7, u = f.u;
+      const b = u.retard ? `<span class="badge rouge">${u.retard} en retard</span>` : (u.n ? `<span class="badge orange">${u.n} à faire</span>` : `<span class="badge vert">RAS</span>`);
+      const al = (f.alertes || []).map(a => `<div class="al"><span>${esc(a.ic)} ${esc(a.txt)}${a.who && a.who.length ? '<br><span class="p">' + esc(a.who.join(", ")) + "</span>" : ""}</span><span class="q" style="color:${a.r < 0 ? "var(--r)" : "var(--o)"}">${a.r < 0 ? "retard " + (-a.r) + " j" : (a.r === 0 ? "aujourd'hui" : "dans " + a.r + " j")}</span></div>`).join("") || '<div class="p">Rien d\'urgent.</div>';
+      return `<div class="c"><div class="top" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='block'?'none':'block'"><div><div class="nom">${esc(f.nom || f.email || "Élevage sans nom")}${f.ville ? " · " + esc(f.ville) : ""}</div><div class="p">${f.total || 0} animaux · ${vieux ? '<b style="color:var(--r)">pas de synchro depuis ' + j + " j</b>" : (j === 0 ? "synchronisé aujourd'hui" : "synchronisé il y a " + j + " j")}</div></div>${b}</div><div id="det">${al}</div></div>`;
+    }).join("") || '<div class="c p">Aucun élevage synchronisé pour le moment.</div>';
+  }catch(e){ $("resume").textContent = err(e); }
+};
+init().catch(e => { $("msg").textContent = "Hors connexion ou erreur : " + (e.code || e.message); });
+</script></body></html>
