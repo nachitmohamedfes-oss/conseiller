@@ -33,7 +33,7 @@ const err = e => ({"auth/invalid-credential":"E-mail ou mot de passe incorrect."
 async function init(){
   if(!FB_CFG.apiKey){ $("msg").textContent = "Configuration Firebase manquante."; return; }
   [A, Au, Fi] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-auth.js"), import(B + "firebase-firestore.js")]);
-  const app = A.initializeApp(FB_CFG); auth = Au.getAuth(app); db = Fi.getFirestore(app);
+  const app = A.initializeApp(FB_CFG, "conseiller-ghanam"); auth = Au.getAuth(app); db = Fi.getFirestore(app);
   Au.onAuthStateChanged(auth, u => { $("login").style.display = u ? "none" : "block"; $("app").style.display = u ? "block" : "none"; $("out").style.display = u ? "block" : "none"; if(u) charger(); });
 }
 window.entrer = async () => { try{ await Au.signInWithEmailAndPassword(auth, $("m").value.trim(), $("p").value); }catch(e){ $("msg").textContent = err(e); } };
