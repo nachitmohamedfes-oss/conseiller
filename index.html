@@ -58,8 +58,6 @@ window.charger = async () => {
     }).join("") || '<div class="c p">Aucun élevage synchronisé pour le moment.</div>';
   }catch(e){ $("resume").textContent = err(e); }
 };
-init().catch(e => { $("msg").textContent = "Hors connexion ou erreur : " + (e.code || e.message); });
-</script><script>
 (function(){
 const base=window.charger;
 window.charger=async()=>{
@@ -80,5 +78,5 @@ window.charger=async()=>{
  }
 };
 })();
-</script>
-</body></html>
+init().catch(e => { $("msg").textContent = "Hors connexion ou erreur : " + (e.code || e.message); });
+</script></body></html>
