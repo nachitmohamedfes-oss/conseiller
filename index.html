@@ -59,4 +59,26 @@ window.charger = async () => {
   }catch(e){ $("resume").textContent = err(e); }
 };
 init().catch(e => { $("msg").textContent = "Hors connexion ou erreur : " + (e.code || e.message); });
-</script></body></html>
+</script><script>
+(function(){
+const base=window.charger;
+window.charger=async()=>{
+ await base();
+ const cartes=document.getElementById("liste").children;
+ for(let i=0;i<fermes.length;i++){
+  const f=fermes[i], c=cartes[i]; if(!c) continue;
+  const ref=Fi.doc(db,"abonnements",f.id), d=await Fi.getDoc(ref), fin=d.exists()?d.data().fin.toDate():null;
+  const z=document.createElement("div");z.style.cssText="padding:8px 0;border-top:1px solid #ddd";
+  z.innerHTML="<div></div>";
+  z.firstChild.textContent=(f.email||"")+" · "+(!fin?"non activé":(fin>new Date()?"payé jusqu’au ":"bloqué depuis le ")+fin.toLocaleDateString("fr-FR"));
+  const poser=async(quand,q)=>{if(!confirm(q))return;try{await Fi.setDoc(ref,{fin:Fi.Timestamp.fromDate(quand),email:f.email||""});await window.charger();}catch(e){alert(e.code||e.message);}};
+  const btn=(t,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.style.cssText="width:auto;margin:4px 4px 0 0;padding:8px 10px;font-size:13px";b.onclick=fn;z.appendChild(b);};
+  btn("+1 trimestre",()=>{const x=fin&&fin>new Date()?new Date(fin):new Date();x.setMonth(x.getMonth()+3);poser(x,"Ajouter 3 mois à "+f.email+" ?");});
+  btn("Essai 15 jours",()=>poser(new Date(Date.now()+15*864e5),"Donner 15 jours d’essai à "+f.email+" ?"));
+  btn("Bloquer",()=>poser(new Date(Date.now()-1000),"Bloquer "+f.email+" ?"));
+  c.appendChild(z);
+ }
+};
+})();
+</script>
+</body></html>
